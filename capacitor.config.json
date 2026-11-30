@@ -1,0 +1,10 @@
+{
+  "appId": "com.pocketstudio.editor",
+  "appName": "Pocket Studio",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
