@@ -2609,8 +2609,15 @@ ${itemsXml}
           return;
         }
 
-        // 2. Check for CapacitorHttp native plugin (application/octet-stream ensures raw XML stream on Android)
+        // 2. Check for CapacitorHttp native plugin (UTF-8 Base64 + dataType:'base64' writes raw bytes to stream)
         if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
+          const utf8Bytes = new TextEncoder().encode(rbxlxXml);
+          let binary = '';
+          for (let i = 0; i < utf8Bytes.length; i++) {
+            binary += String.fromCharCode(utf8Bytes[i]);
+          }
+          const base64Xml = btoa(binary);
+
           const capRes = await window.Capacitor.Plugins.CapacitorHttp.request({
             method: 'POST',
             url: endpoint,
@@ -2618,7 +2625,8 @@ ${itemsXml}
               'x-api-key': apiKey,
               'Content-Type': 'application/octet-stream'
             },
-            data: rbxlxXml
+            data: base64Xml,
+            dataType: 'base64'
           });
           if (capRes.status >= 200 && capRes.status < 300) {
             const ver = capRes.data && capRes.data.versionNumber ? `Version #${capRes.data.versionNumber}` : 'Success';
