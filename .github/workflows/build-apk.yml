@@ -15,15 +15,12 @@ jobs:
       - name: Locate project root
         id: locate
         run: |
-          echo "=== Repository files ==="
-          find . -maxdepth 3 -not -path '*/.*'
           PKG_PATH=$(find . -name "package.json" -not -path "*/node_modules/*" | head -n 1)
           if [ -z "$PKG_PATH" ]; then
-            echo "ERROR: package.json not found anywhere in this branch!"
+            echo "ERROR: package.json not found!"
             exit 1
           fi
           PROJECT_DIR=$(dirname "$PKG_PATH")
-          echo "Found package.json in: $PROJECT_DIR"
           echo "dir=$PROJECT_DIR" >> $GITHUB_OUTPUT
 
       - name: Set up Node.js
@@ -47,6 +44,54 @@ jobs:
           rm -rf android
           npx cap add android
           npx cap sync android
+
+      - name: Inject Native AndroidBridge for Roblox Open Cloud
+        working-directory: ${{ steps.locate.outputs.dir }}
+        run: |
+          MAIN_ACT=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          PKG_NAME=$(grep -m 1 "^package " "$MAIN_ACT" | sed 's/package //;s/;//')
+          cat << EOF > "$MAIN_ACT"
+          package ${PKG_NAME};
+
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import com.getcapacitor.BridgeActivity;
+          import java.io.InputStream;
+          import java.io.OutputStream;
+          import java.net.HttpURLConnection;
+          import java.net.URL;
+          import java.nio.charset.StandardCharsets;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  this.bridge.getWebView().addJavascriptInterface(new Object() {
+                      @JavascriptInterface
+                      public String publishPlace(String endpoint, String apiKey, String xmlData) {
+                          try {
+                              byte[] bytes = xmlData.getBytes(StandardCharsets.UTF_8);
+                              HttpURLConnection conn = (HttpURLConnection) new URL(endpoint).openConnection();
+                              conn.setRequestMethod("POST");
+                              conn.setDoOutput(true);
+                              conn.setFixedLengthStreamingMode(bytes.length);
+                              conn.setRequestProperty("x-api-key", apiKey);
+                              conn.setRequestProperty("Content-Type", "application/octet-stream");
+                              try (OutputStream os = conn.getOutputStream()) {
+                                  os.write(bytes);
+                              }
+                              int code = conn.getResponseCode();
+                              InputStream is = (code >= 200 && code < 300) ? conn.getInputStream() : conn.getErrorStream();
+                              String resp = new String(is.readAllBytes(), StandardCharsets.UTF_8);
+                              return "HTTP " + code + ": " + resp;
+                          } catch (Exception e) {
+                              return "ERROR: " + e.getMessage();
+                          }
+                      }
+                  }, "AndroidBridge");
+              }
+          }
+          EOF
 
       - name: Build Debug APK
         working-directory: ${{ steps.locate.outputs.dir }}
