@@ -2609,13 +2609,14 @@ ${itemsXml}
           return;
         }
 
-        // 2. Check for CapacitorHttp native plugin (used when wrapped in Capacitor Android APK)
+        // 2. Check for CapacitorHttp native plugin (application/octet-stream ensures raw XML stream on Android)
         if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp) {
-          const capRes = await window.Capacitor.Plugins.CapacitorHttp.post({
+          const capRes = await window.Capacitor.Plugins.CapacitorHttp.request({
+            method: 'POST',
             url: endpoint,
             headers: {
               'x-api-key': apiKey,
-              'Content-Type': 'application/xml'
+              'Content-Type': 'application/octet-stream'
             },
             data: rbxlxXml
           });
@@ -2628,12 +2629,12 @@ ${itemsXml}
           return;
         }
 
-        // 3. Standard Browser fetch (works with CORS proxy or unlocked WebView)
+        // 3. Standard Browser fetch
         const res = await fetch(endpoint, {
           method: 'POST',
           headers: {
             'x-api-key': apiKey,
-            'Content-Type': 'application/xml'
+            'Content-Type': 'application/octet-stream'
           },
           body: rbxlxXml
         });
